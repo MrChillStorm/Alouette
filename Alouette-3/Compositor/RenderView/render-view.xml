@@ -157,11 +157,14 @@
   </buffer>
 
   
+  <!-- Sun shadow maps: a layer for each of the four cascades, as FlightGear's own HDR pipeline has them (its
+       lighting shaders, used here too, read them by layer) -->
   <buffer>
     <name>sun-shadowmap-atlas</name>
-    <type>2d</type>
-    <width>2048</width>
-    <height>2048</height>
+    <type>2d-array</type>
+    <width>1024</width>
+    <height>1024</height>
+    <depth>4</depth>
     <format>depth16</format>
     <wrap-s>clamp-to-border</wrap-s>
     <wrap-t>clamp-to-border</wrap-t>
@@ -666,22 +669,28 @@
     <name>csm0</name>
     <near-m>0.1</near-m>
     <far-m>2.0</far-m>
+    <attachment>
+      <face type="int">0</face>
+    </attachment>
     <viewport>
       <x>0.0</x>
       <y>0.0</y>
-      <width>0.5</width>
-      <height>0.5</height>
+      <width>1.0</width>
+      <height>1.0</height>
     </viewport>
   </pass>
   <pass include="csm-pass.xml">
     <name>csm1</name>
     <near-m>2.0</near-m>
     <far-m>40.0</far-m>
+    <attachment>
+      <face type="int">1</face>
+    </attachment>
     <viewport>
-      <x>0.5</x>
+      <x>0.0</x>
       <y>0.0</y>
-      <width>0.5</width>
-      <height>0.5</height>
+      <width>1.0</width>
+      <height>1.0</height>
     </viewport>
   </pass>
   <pass>
@@ -690,9 +699,9 @@
     <far-m>150.0</far-m>
     <viewport>
       <x>0.0</x>
-      <y>0.5</y>
-      <width>0.5</width>
-      <height>0.5</height>
+      <y>0.0</y>
+      <width>1.0</width>
+      <height>1.0</height>
     </viewport>
   <type>csm</type>
   <effect-scheme>hdr-shadow</effect-scheme>
@@ -701,6 +710,7 @@
   <cull-mask>0x0</cull-mask>
   <render-at-night>false</render-at-night>
   <attachment>
+    <face type="int">2</face>
     <buffer>sun-shadowmap-atlas</buffer>
     <component>depth</component>
   </attachment>
@@ -710,10 +720,10 @@
     <near-m>150.0</near-m>
     <far-m>500.0</far-m>
     <viewport>
-      <x>0.5</x>
-      <y>0.5</y>
-      <width>0.5</width>
-      <height>0.5</height>
+      <x>0.0</x>
+      <y>0.0</y>
+      <width>1.0</width>
+      <height>1.0</height>
     </viewport>
   <type>csm</type>
   <effect-scheme>hdr-shadow</effect-scheme>
@@ -722,6 +732,7 @@
   <cull-mask>0x0</cull-mask>
   <render-at-night>false</render-at-night>
   <attachment>
+    <face type="int">3</face>
     <buffer>sun-shadowmap-atlas</buffer>
     <component>depth</component>
   </attachment>
