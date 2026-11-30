@@ -30,54 +30,38 @@
 		<object-name>Aiguille</object-name>
 		<property>fdm/jsbsim/instruments/agl-under_wheel</property>
 		<interpolation>
-			<entry>
-				<ind></ind>
-				<dep>0</dep>
-			</entry>
-			<entry>
-				<ind>50</ind>
-				<dep>55</dep>
-			</entry>
-			<entry>
-				<ind>100</ind>
-				<dep>110</dep>
-			</entry>
-			<entry>
-				<ind>150</ind>
-				<dep>165</dep>
-			</entry>
-			<entry>
-				<ind>200</ind>
-				<dep>195</dep>
-			</entry>
-                        <entry>
-				<ind>250</ind>
-				<dep>218</dep>
-			</entry>
-                        <entry>
-				<ind>300</ind>
-				<dep>235</dep>
-			</entry>
-			<entry>
-				<ind>350</ind>
-				<dep>249</dep>
-			</entry>
-                        <entry>
-                            <ind>400</ind>
-                            <dep>259</dep>
-			</entry>
-                        <entry>
-                            <ind>450</ind>
-                            <dep>267</dep>
-			</entry>
-                        <entry>
-                            <ind>500</ind>
-                            <dep>274</dep>
-			</entry>
-                        <entry>
-                            <ind>850</ind>
-                            <dep>316</dep>
-			</entry>
+			<!-- One entry for each mark on the dial, at its angle measured on the artwork (Altimetre-radio.png).
+			     Numbers are printed up to 500; the seven marks past it are taken as 50 ft apart, to 850. -->
+			<entry><ind>0</ind><dep>0.00</dep></entry>
+			<entry><ind>10</ind><dep>10.91</dep></entry>
+			<entry><ind>20</ind><dep>21.81</dep></entry>
+			<entry><ind>30</ind><dep>32.73</dep></entry>
+			<entry><ind>40</ind><dep>43.67</dep></entry>
+			<entry><ind>50</ind><dep>54.63</dep></entry>
+			<entry><ind>60</ind><dep>65.63</dep></entry>
+			<entry><ind>70</ind><dep>76.64</dep></entry>
+			<entry><ind>80</ind><dep>87.67</dep></entry>
+			<entry><ind>90</ind><dep>98.71</dep></entry>
+			<entry><ind>100</ind><dep>109.74</dep></entry>
+			<entry><ind>110</ind><dep>120.79</dep></entry>
+			<entry><ind>120</ind><dep>131.83</dep></entry>
+			<entry><ind>130</ind><dep>142.84</dep></entry>
+			<entry><ind>140</ind><dep>153.85</dep></entry>
+			<entry><ind>150</ind><dep>164.84</dep></entry>
+			<entry><ind>200</ind><dep>194.82</dep></entry>
+			<entry><ind>250</ind><dep>217.85</dep></entry>
+			<entry><ind>300</ind><dep>234.93</dep></entry>
+			<entry><ind>350</ind><dep>249.02</dep></entry>
+			<entry><ind>400</ind><dep>259.08</dep></entry>
+			<entry><ind>450</ind><dep>267.14</dep></entry>
+			<entry><ind>500</ind><dep>274.20</dep></entry>
+			<entry><ind>550</ind><dep>280.23</dep></entry>
+			<entry><ind>600</ind><dep>286.26</dep></entry>
+			<entry><ind>650</ind><dep>292.28</dep></entry>
+			<entry><ind>700</ind><dep>298.30</dep></entry>
+			<entry><ind>750</ind><dep>304.31</dep></entry>
+			<entry><ind>800</ind><dep>310.31</dep></entry>
+			<entry><ind>850</ind><dep>316.31</dep></entry>
 		</interpolation>
 		<center>
 			<x-m>0.00</x-m>

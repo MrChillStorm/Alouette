@@ -461,6 +461,22 @@ Josh, Thorsten Renk and Colin Geniet (3-D model, systems, Nasal). Changed in
   3-5) to 0.1 % at 1730 m, 0.4 % at 6470 m and 3 % at the chart's knee. If the
   aircraft's rotor needs a different pitch for a weight, the aircraft is what is
   wrong. The values are under `/instrumentation/pitch-computer/`.
+- **Radar altimeter** (`Nasal/radar_altimeter.nas`,
+  `Systems/instrumentation.xml`). It showed the height of the one point
+  straight below, so over a town the needle jumped with every roof edge. A
+  radio altimeter's antennas see a wide cone fixed to the airframe, and it
+  usually tracks the nearest surface in it
+  ([radar altimeter overview](https://avsi.aero/wp-content/uploads/2021/12/Radar-Altimeter-Overview-of-Design-and-Performance.pdf),
+  which also gives the civil performance standard's longest time constant,
+  0.1 s). The script looks at the ground in a cone 25 degrees to each side,
+  four points a frame (about 0.3 ms of a 31 ms frame over downtown Los
+  Angeles on an Apple M1), and gives the nearest surface it has found, so it
+  reads roofs nearby and its cone tilts with the aircraft. The dial follows
+  with a 0.1 s lag. Above 900 ft, or without the script, it shows the point
+  straight below. The needle's table (`Instruments/Altitude-radio-Al3.xml`)
+  has one entry for each of the dial's 30 marks, at its angle measured on the
+  artwork. Numbers are printed up to 500; the seven marks past it are taken as
+  50 ft apart, to 850.
 
 Everything else is as its authors made it; they are credited in the files
 themselves.

@@ -397,6 +397,9 @@
     <al3pc>
         <file>Aircraft/Alouette-3/Nasal/pitch_computer.nas</file>
     </al3pc>
+    <radalt>
+        <file>Aircraft/Alouette-3/Nasal/radar_altimeter.nas</file>
+    </radalt>
     <terrain>
         <file>Aircraft/Alouette-3/Nasal/terrain.nas</file>
     </terrain>

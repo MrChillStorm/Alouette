@@ -12,10 +12,14 @@
 
 
 
+<!-- the radar altimeter's beam, from Nasal/radar_altimeter.nas: the wheels' height over the nearest surface in it -->
+<property value="0">instruments/radalt-beam-ft</property>
+<property value="0">instruments/radalt-beam-valid</property>
+
 <channel name="radar-altitude" execrate="4">
 
 
-    <fcs_function name="instruments/agl-under_wheel">
+    <fcs_function name="instruments/agl-under_wheel-below">
         <function>
             <difference>
                 <property>position/h-agl-ft</property>
@@ -23,6 +27,21 @@
             </difference>
         </function>
     </fcs_function>
+
+    <!-- what the radar measures: its beam; where the script gives none, the point straight below -->
+    <switch name="instruments/agl-under_wheel-unsmoothed">
+        <default value="instruments/agl-under_wheel-below"/>
+        <test value="instruments/radalt-beam-ft">
+            instruments/radalt-beam-valid == 1
+        </test>
+    </switch>
+
+    <!-- What the radar altimeter shows, with a time constant of 1/c1 = 0.1 s, the most a civil radio altimeter's
+         performance standard allows. A larger c1 smooths less. -->
+    <lag_filter name="instruments/agl-under_wheel">
+        <input>instruments/agl-under_wheel-unsmoothed</input>
+        <c1>10.0</c1>
+    </lag_filter>
 
 
 </channel>
