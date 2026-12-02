@@ -12,7 +12,7 @@ left as before: it does not read those properties, and the screen stays hidden.
   The mirror's own glass is left as it is: seen from the seat it is a few dozen pixels, and the screen does its job.
 - An extra view draws the scene again, which costs frame rate. So that it costs less: only the view the screen shows is
   drawn, only while the screen is in sight (<shown-on>), and every second frame (frame-interval; 1 draws it every
-  frame); the pictures are small; and the views' pipeline leaves out ambient occlusion, the 3-D clouds, the two far
+  frame); the pictures are small; and the views' pipeline leaves out ambient occlusion, the two far
   shadow cascades (shadows reach 40 m: the aircraft's own on the ground stays) and the finer levels of distant models,
   and has its own small sun shadow map.
 - The extra views' pipeline is FlightGear's own HDR pipeline cut down (FGDATA/Compositor/HDR, GPL-2.0-or-later, by the
@@ -92,8 +92,7 @@ def economise(root, source):
         if b.findtext('name', '').strip() == 'ao-noisy':
             root.remove(b)
     clear_only(passes['gtao-denoiser'], 'color', '1.0 1.0 1.0 1.0')
-    # the 3-D clouds: cleared to 'none' (the cloud layers drawn with the scene stay)
-    clear_only(passes['clouds'], 'color depth', '0.0 0.0 0.0 0.0')
+    # the 3-D clouds stay (2026-12-02: the screen showed a sky without them; at this view's size the pass costs next to nothing)
     # the far shadow cascades: nothing drawn into their parts of the map, which then reads as lit
     for name in NO_SHADOWS:
         p = passes[name]

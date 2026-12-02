@@ -862,10 +862,30 @@
   </pass>
 
   
+  <!-- The 3-D clouds, as FlightGear's own HDR pipeline draws them (they were left out of this pipeline at first, to save
+       frame time: the screen showed a sky without them). The buffer is small: this view's size times the clouds'
+       render scale. -->
   <pass>
     <name>clouds</name>
     <type>quad</type>
     <multiview>true</multiview>
+    <effect>Effects/HDR/cloudquad</effect>
+    <binding>
+      <unit>2</unit>
+      <buffer>depth-stencil</buffer>
+    </binding>
+    <binding>
+      <unit>11</unit>
+      <buffer>aerial-perspective</buffer>
+    </binding>
+    <binding>
+      <unit>12</unit>
+      <buffer>transmittance</buffer>
+    </binding>
+    <binding>
+      <unit>14</unit>
+      <buffer>prev-luminance</buffer>
+    </binding>
     <attachment>
       <component>color0</component>
       <buffer>clouds</buffer>
@@ -874,7 +894,7 @@
       <component>depth</component>
       <buffer>clouds-depth-stencil</buffer>
     </attachment>
-  <cull-mask>0x0</cull-mask><clear-mask>color depth</clear-mask><clear-color type="vec4d">0.0 0.0 0.0 0.0</clear-color><clear-depth>1.0</clear-depth></pass>
+  </pass>
 
   
   <pass>
