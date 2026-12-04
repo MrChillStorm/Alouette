@@ -61,7 +61,14 @@ HOIST_CAMERA = dict(x=-1.10, y=-1.58, z=0.98, heading=0.0, pitch=-90.0, roll=0.0
 DROP_PASSES = ('histogram-', 'copy-prev-luminance', 'bloom-', 'highlights', 'post', 'no-aa-display', 'fxaa', 'smaa-', 'debug-')
 DROP_BUFFERS = ('histogram', 'bloom', 'highlight', 'smaa-', 'final')
 NO_SHADOWS = ('csm2', 'csm3')               # the cascades from 40 m out
-LOD_SCALE = 2.0                             # models change to coarser levels of detail at half the distance
+LOD_SCALE = 2.0                             # models change to coarser levels of detail at half the distance. At 2 the terrain near the aircraft is a
+                                            # coarser tile than the main view's (/sim/rendering/debug-ground-colours = 2 shows it: yellow against
+                                            # green at 2 and 1, the same colour at 0.5), a tile without the airports' full cut-out. 0.5 shows the
+                                            # main view's tile but costs 8 fps at EFHK (40.7 -> 32.9, 2026-12-03): the geometry pass instead takes
+                                            # the terrain's depth farther (GROUND_DEPTH_BIAS), so what lies on it wins (ws30_old.vert). Moving the
+                                            # pavement nearer, in the shaders every view shares, swallowed the markings and roads in the pilot's view
+GROUND_DEPTH_BIAS = 0.15                    # a uniform of this pass alone (SimGear's scene pass reads <uniform>): the terrain farther by this
+                                            # fraction of its distance, 15 m at most (0.03 left a pale patch under the helicopter, 0.08 untested, 0.15 clears it, 12-03). A FlightGear without that reading ignores it (the fault returns)
 SHADOW_MAP = 2048                           # the views' own sun shadow map (each cascade a quarter of it): FlightGear's own is
                                             # the user's setting (8192 by default), far more than a picture this small shows
 
@@ -100,8 +107,19 @@ def economise(root, source):
         for e in ET.parse(os.path.join(source, p.attrib.pop('include'))).getroot():
             if e.tag not in own:
                 p.append(e)
+            elif e.tag == 'attachment':
+                # the pass names only its layer (<face>); the buffer and component come from the included file. FlightGear
+                # crashed building the pass from an attachment without a buffer (2026-12-02)
+                mine = p.find('attachment')
+                have = {c.tag for c in mine}
+                for c in e:
+                    if c.tag not in have:
+                        mine.append(c)
         child(p, 'cull-mask', '0x0')
     child(passes['geometry'], 'lod-scale', '%g' % LOD_SCALE)
+    bias = ET.SubElement(passes['geometry'], 'uniform')
+    child(bias, 'name', 'ground_depth_bias')
+    child(bias, 'value', '%g' % GROUND_DEPTH_BIAS)
     # their own, small sun shadow map, whatever the size of the main view's
     atlas = next(b for b in root.findall('buffer') if b.findtext('name', '').strip() == 'sun-shadowmap-atlas')
     for side in ('width', 'height'):
@@ -133,7 +151,9 @@ def pipeline(fgdata):
     buffers = {b.findtext('name', '').strip() for b in root.findall('buffer')}
     for p in root.findall('pass'):
         for ref in p.findall('binding') + p.findall('attachment') + p.findall('image-binding'):
-            assert ref.findtext('buffer', '').strip() in buffers, (p.findtext('name'), 'uses a dropped buffer')
+            # an attachment may name only a face or a layer (the shadow passes of hdr.xml do; their buffer comes from the file they include)
+            if ref.findtext('buffer', '').strip():
+                assert ref.findtext('buffer', '').strip() in buffers, (p.findtext('name'), 'uses a dropped buffer')
         assert p.findtext('type') in ('compute', 'csm') or p.findall('attachment') or p.get('include') == 'csm-pass.xml', (
             p.findtext('name'), 'would draw over the window')
     shutil.rmtree(PIPELINE, ignore_errors=True)
