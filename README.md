@@ -3,10 +3,16 @@
 ![The Alouette III at 80 kt over forest near Helsinki in low evening sun, in FlightGear's HDR renderer](images/alouette3-in-flight.jpg)
 
 *The pictures here and the previews in the launcher were taken in a modified
-FlightGear build, with extra scenery (buildings, forests and photo scenery of
-the area) and extra rendering (shadows from trees and clouds). Stock FlightGear
-looks different, and the screen right of the panel, which shows the rear-view
-mirror's picture and the tail and hoist cameras, needs that build too.*
+FlightGear build, with extra scenery and rendering: a terrain mesh built from
+the National Land Survey of Finland's 2 m laser-scanned elevation model (95 %
+of its heights are within 0.3 m of the survey's), buildings, roads and power
+lines from OpenStreetMap, forests, photo scenery, and shadows from trees and
+clouds. Stock FlightGear looks different, and the screen right of the panel,
+which shows the rear-view mirror's picture and the tail and hoist cameras,
+needs that build too.*
+
+*Elevation: contains data from the National Land Survey of Finland Elevation
+model 2 m, licensed CC BY 4.0. Map data © OpenStreetMap contributors.*
 
 The Alouette III from FlightGear's aircraft collection, with a new JSBSim
 flight model in place of the one it flew on, which used JSBSim's generic
