@@ -828,6 +828,10 @@
       <buffer>gbuffer0</buffer>
     </binding>
     <binding>
+      <unit>5</unit>
+      <buffer>gbuffer2</buffer>
+    </binding>
+    <binding>
       <unit>1</unit>
       <buffer>gbuffer1</buffer>
     </binding>
