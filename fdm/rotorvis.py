@@ -15,7 +15,8 @@ five times the flap angle, the old flight model's stand-in for coning. Here:
   blade at flight rpm: a translucent disc as dense on average as the blades' time-averaged coverage x GAIN, a smear at
   the blade's own position; opaque below SOLID_RPM, the blade fades out to nothing at FADE_RPM as the fan fades in
   (Models/Effects/RotorBlur, with its shadow; the select animations switch them at the same rpm). The fan lags and
-  cones with the blade but does not pitch. Its colour is the blade's paint along the span;
+  cones with the blade but does not pitch. Its colour is the blade's paint along the span, changing smoothly where the paint
+  does, and it fades at the rim and across each wedge (fan_texture): no hard edges;
 - the old blurred blade and disc sector (Rotor-PaleD, Rotor-Disc_M-Pale) are hidden;
 - the tail rotor, whose three blades are one object of the 3-D model, keeps its spin and disc: the blades fade out and
   the disc in through the same effect (/rotors/tail/rpm), in place of the blend animations.
@@ -53,6 +54,15 @@ ROOT, TIP = 0.96, 5.49                  # m: the blade's span in the 3-D model
 PIECES = 16
 SPAN = [(ROOT * (TIP / ROOT) ** (i / PIECES), ROOT * (TIP / ROOT) ** ((i + 1) / PIECES)) for i in range(PIECES)]
 CHORD = 0.35
+# the fan's look (12-06: the tip band was edgy: flat pieces, a hard colour change and rim, and a box of alpha a wedge):
+# its texture is a map, radius along u (so colour and opacity change smoothly along the span), a triangle of opacity
+# across each wedge (v: ROWS texels in a block of its own, PAD empty ones each side). Two wedges' triangles
+# overlapping at half their width add up to straight steps between their peaks, not boxes
+TEX_W = 512                             # texels along the span, ROOT to TIP
+ROWS, PAD = 17, 2                       # a wedge's profile: a triangle over ROWS texels, PAD empty ones each side
+FEATHER = 0.18                          # m: the rim's fade to nothing at the tip
+PAINT_BLEND = 0.25                      # m: the span over which a change of paint colour is made
+TIP_SAT, TIP_ALPHA = 0.75, 0.85         # the painted tip's colour kept (of its saturation) and its opacity kept
 
 SEGMENTS = ['Rotor-Pale-S%d' % k for k in range(8)]
 GROUP = 'Rotor-Pale'                    # the segments' group
@@ -151,35 +161,65 @@ def point(r, a, zp=0.0):
     return (X, Z, -Y)
 
 
-def fan_objects(colours, mat_index):
-    """the fan's wedges (all at the blade: the XML turns them back), their texture: a swatch of colour and opacity each
-    (the HDR transparent shader takes its alpha from the texture)"""
-    d = math.radians(360.0 / U.NB / (STRIPS - 1))       # their spacing at flight rpm; each 2 d wide
-    tex = Image.new('RGBA', (256, 256), (0, 0, 0, 0)); cells = []; seen = {}
-    g = [math.exp(-k / SMEAR) for k in range(STRIPS)]
+def smoothstep(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
 
-    def swatch(rgb, a):
-        key = (rgb, int(round(255 * a)))
-        if key in seen:
-            return seen[key]
-        n = len(cells); x, y = 8 * (n % 32), 8 * (n // 32)
-        assert n < 1024
-        tex.paste(tuple(int(round(255 * c)) for c in rgb) + (int(round(255 * a)),), (x, y, x + 8, y + 8))
-        cells.append(((x + 4) / 256.0, 1 - (y + 4) / 256.0)); seen[key] = cells[-1]
-        return cells[-1]
+
+def paint_at(colours, r):
+    """the blade's paint at radius r: SPAN's pieces' colours, a change of colour made smoothly over PAINT_BLEND about the
+    pieces' edge, and its saturation cut to TIP_SAT"""
+    c = np.array(colours[0], float)
+    for i in range(1, len(SPAN)):
+        if colours[i] != colours[i - 1]:
+            c = c + (np.array(colours[i]) - c) * smoothstep((r - (SPAN[i][0] - PAINT_BLEND / 2)) / PAINT_BLEND)
+    lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    return lum + TIP_SAT * (c - lum)
+
+
+def fan_texture(colours):
+    """the fan's map: u along the span ROOT to TIP, each wedge k in a block of rows (v) whose opacity is a triangle:
+    peak k = the opacity two overlapping boxes (as before) made there, a_k + a_k+1; faded at the rim over FEATHER and
+    at the painted tip to TIP_ALPHA. The colour is the paint's, in every row (nothing dark at the empty ones)."""
+    H = STRIPS * (ROWS + 2 * PAD)
+    H = 1 << (H - 1).bit_length()
+    g = [math.exp(-k / SMEAR) for k in range(STRIPS)]
+    w = [(1 - IMAGE) + IMAGE * STRIPS * g[k] / sum(g) for k in range(STRIPS)]
+    pix = np.zeros((H, TEX_W, 4))
+    prof = [1 - abs(j / ((ROWS - 1) / 2.0) - 1) for j in range(ROWS)]
+    for i in range(TEX_W):
+        r = ROOT + (TIP - ROOT) * i / (TEX_W - 1.0)
+        rgb = paint_at(colours, r)
+        chroma = (max(rgb) - min(rgb)) / TIP_SAT         # the paint's, before its saturation was cut
+        keep = 1 - (1 - TIP_ALPHA) * min(1.0, max(0.0, chroma - 0.03))
+        rim = 1 - smoothstep((r - (TIP - FEATHER)) / FEATHER)
+        sigma = U.NB * CHORD / (2 * math.pi * r)
+        a = [GAIN * sigma / 2 * w[k] for k in range(STRIPS)] + [0.0]
+        pix[:, i, :3] = rgb
+        for k in range(STRIPS):
+            peak = min(0.9, a[k] + a[k + 1]) * rim * keep
+            for j in range(ROWS):
+                pix[k * (ROWS + 2 * PAD) + PAD + j, i, 3] = peak * prof[j]
+    return Image.fromarray(np.clip(np.rint(255 * pix), 0, 255).astype(np.uint8))
+
+
+def fan_objects(colours, mat_index):
+    """the fan's wedges (all at the blade: the XML turns them back) and their texture (fan_texture; the HDR transparent
+    shader takes its alpha from it). A wedge is the 16 pieces of SPAN, each a quad with the texture's u at its radii and
+    v at its edges (the first and last row of its triangle), so the opacity across it is one triangle"""
+    d = math.radians(360.0 / U.NB / (STRIPS - 1))       # their spacing at flight rpm; each 2 d wide
+    tex = fan_texture(colours); H = tex.size[1]
+    u = lambda r: (0.5 + (TEX_W - 1) * (r - ROOT) / (TIP - ROOT)) / TEX_W
+    row = lambda k, j: 1 - (k * (ROWS + 2 * PAD) + PAD + j + 0.5) / H
     objs = []
     for k in range(STRIPS):
-        w = (1 - IMAGE) * (0.5 if k in (0, STRIPS - 1) else 1.0) + IMAGE * STRIPS * g[k] / sum(g)
-        faces = []
-        for i, (r0, r1) in enumerate(SPAN):
-            sigma = U.NB * CHORD / (2 * math.pi * math.sqrt(r0 * r1))
-            a = min(0.9, GAIN * sigma / 2 * w)
-            faces.append((swatch(colours[i], a), [point(r0, 0.0), point(r1, 0.0), point(r1, -2 * d), point(r0, -2 * d)]))
+        faces = [([(u(r0), row(k, 0)), (u(r1), row(k, 0)), (u(r1), row(k, ROWS - 1)), (u(r0), row(k, ROWS - 1))],
+                  [point(r0, 0.0), point(r1, 0.0), point(r1, -2 * d), point(r0, -2 * d)]) for r0, r1 in SPAN]
         V = [pt for _, pts in faces for pt in pts]
         lines = ['OBJECT poly', 'name "%s"' % wedge(k), 'loc 0 0 0', 'texture "%s"' % os.path.basename(BLUR), 'texrep 1 1',
                  'numvert %d' % len(V)] + ['%.5f %.5f %.5f' % p for p in V] + ['numsurf %d' % len(faces)]
         for fi, (uv, _) in enumerate(faces):
-            lines += ['SURF 0x30', 'mat %d' % mat_index, 'refs 4'] + ['%d %.5f %.5f' % ((4 * fi + q,) + uv) for q in range(4)]
+            lines += ['SURF 0x30', 'mat %d' % mat_index, 'refs 4'] + ['%d %.5f %.5f' % ((4 * fi + q,) + uv[q]) for q in range(4)]
         objs.append('\n'.join(lines + ['kids 0']))
     return objs, tex
 
@@ -321,12 +361,104 @@ def tail():
     open(MAIN_XML, 'w').write(s)
 
 
+# the tail rotor's disc (12-06: it was a picture of six blades, al3-prop2.png, sharp as a frozen rotor). At 2001 rpm
+# the blades are everywhere at once: a disc of the blade's paint, as dense as the blades' coverage x TR_GAIN, along the
+# span (the model's own stripes: orange-rouge.png's rows by the blade's texture coordinate, v = 0.6997 - 0.6251 r)
+TAIL_AC = os.path.join(MODELS, 'alouetteIII_SC-ss_cockpit.ac')
+TAIL_BLUR = os.path.join(MODELS, 'Textures', 'al3-tail-blur.png')
+TAIL_PAINT = os.path.join(MODELS, 'Textures', 'orange-rouge.png')
+TR_DISC = 'Queue-Disc_M'
+TR_R0, TR_R1 = 0.16, 0.962            # m: the disc's span (the blade's 0.200 to 0.962; the hub's boss inside)
+TR_GAIN, TR_MAX = 2.0, 0.6            # x the blades' coverage; the most opacity
+TR_CHORD = 0.17                       # m
+TR_FEATHER, TR_INNER = 0.08, 0.06     # m: the rim's fade to nothing at the tip; the start from the hub
+TR_SAT, TR_SMOOTH = 0.85, 0.02        # the paint's saturation kept; the stripes' softening (m, Gaussian)
+TR_BAND = 0.6                         # the stripes' contrast kept (1: the paint's own)
+TR_CENTRE = np.array([-0.01253, 0.251506, 0.0])      # in the disc object's frame (.ac: x aft, y up, z -lateral)
+TR_NORMAL = np.array([-0.0872, 0.0, 0.9962])         # the shaft toed 5 deg (TOE_TR); in the plane: e1 up, e2 = n x e1
+TR_RINGS, TR_SEGS = 16, 72
+
+
+def tail_paint(r):
+    """the tail blade's paint at radius r (m), softened and a little less saturated"""
+    img = np.asarray(Image.open(TAIL_PAINT).convert('RGB')).astype(float) / 255
+    rows = img.mean(axis=1)                                   # stripes: one colour a row
+    fine = np.linspace(TR_R0 - 0.2, TR_R1 + 0.2, 4096)
+    v = np.clip(0.6997 - 0.6251 * np.clip(fine, 0.2, 0.962), 0, 1)
+    y = np.clip((1 - v) * rows.shape[0] - 0.5, 0, rows.shape[0] - 1.001)
+    y0 = y.astype(int); t = (y - y0)[:, None]
+    col = rows[y0] * (1 - t) + rows[y0 + 1] * t
+    sigma = TR_SMOOTH / (fine[1] - fine[0])
+    k = np.exp(-0.5 * (np.arange(-int(4 * sigma), int(4 * sigma) + 1) / sigma) ** 2); k /= k.sum()
+    col = np.stack([np.convolve(np.pad(col[:, c], len(k), mode='edge'), k, mode='same')[len(k):-len(k)] for c in range(3)], axis=1)
+    out = np.stack([np.interp(r, fine, col[:, c]) for c in range(3)], axis=1)
+    out = out.mean(axis=0) + TR_BAND * (out - out.mean(axis=0))
+    lum = (out * [0.2126, 0.7152, 0.0722]).sum(axis=1, keepdims=True)
+    return lum + TR_SAT * (out - lum)
+
+
+def tail_texture():
+    """the disc's map, u along the span TR_R0 to TR_R1: the paint, and the opacity of the blades' coverage"""
+    W = 512
+    r = TR_R0 + (TR_R1 - TR_R0) * np.arange(W) / (W - 1.0)
+    sigma = U.NB_TR * TR_CHORD / (2 * math.pi * r)
+    inner = np.array([smoothstep((x - TR_R0) / TR_INNER) for x in r])
+    rim = np.array([1 - smoothstep((x - (TR_R1 - TR_FEATHER)) / TR_FEATHER) for x in r])
+    a = np.minimum(TR_MAX, TR_GAIN * sigma) * inner * rim
+    pix = np.zeros((8, W, 4)); pix[:, :, :3] = tail_paint(r)[None]; pix[:, :, 3] = a[None]
+    return Image.fromarray(np.clip(np.rint(255 * pix), 0, 255).astype(np.uint8))
+
+
+def tail_disc():
+    """Queue-Disc_M in the cockpit .ac: the disc object's faces replaced by TR_RINGS rings of TR_SEGS quads in the shaft's
+    plane about its centre (so that the XML's animations of it, and the spin, stay as they were), u of each corner at
+    its radius, v in the middle of the texture. Texture and its material are the disc's own"""
+    L = open(TAIL_AC, encoding='latin-1').read().split('\n')
+    mats = [k for k, l in enumerate(L) if l.startswith('MATERIAL')]
+    named = [k for k in mats if '"tblur"' in L[k]]
+    if named:
+        mi = mats.index(named[0])
+    else:
+        L.insert(mats[-1] + 1, 'MATERIAL "tblur" rgb 1 1 1  amb 1 1 1  emis 0 0 0  spec 0 0 0  shi 0  trans 0')
+        mi = len(mats)
+    i = next(k for k, l in enumerate(L) if l == 'name "%s"' % TR_DISC)
+    start = i
+    while not L[start].startswith('OBJECT'):
+        start -= 1
+    end = next(k for k in range(i, len(L)) if L[k].startswith('kids'))
+    assert L[end] == 'kids 0', L[end]
+    loc = next(l for l in L[start:end] if l.startswith('loc '))
+    e1 = np.array([0.0, 1.0, 0.0]); n = TR_NORMAL / np.linalg.norm(TR_NORMAL); e2 = np.cross(e1, n)
+    if e2[0] < 0:
+        e2 = -e2
+    rings = [TR_R0 + (TR_R1 - TR_R0) * j / TR_RINGS for j in range(TR_RINGS + 1)]
+    u = lambda r: (0.5 + 511 * (r - TR_R0) / (TR_R1 - TR_R0)) / 512
+    V = [TR_CENTRE + r * (math.cos(2 * math.pi * s / TR_SEGS) * e1 + math.sin(2 * math.pi * s / TR_SEGS) * e2)
+         for r in rings for s in range(TR_SEGS)]
+    vid = lambda j, s: j * TR_SEGS + s % TR_SEGS
+    out = ['OBJECT poly', 'name "%s"' % TR_DISC, loc, 'texture "%s"' % os.path.basename(TAIL_BLUR), 'texrep 1 1',
+           'crease 45.000000', 'numvert %d' % len(V)] + ['%.5f %.5f %.5f' % tuple(p) for p in V]
+    out.append('numsurf %d' % (TR_RINGS * TR_SEGS))
+    for j in range(TR_RINGS):
+        for s in range(TR_SEGS):
+            out += ['SURF 0x30', 'mat %d' % mi, 'refs 4']
+            out += ['%d %.5f 0.5' % (vid(*c[:2]), u(rings[c[2]])) for c in
+                    ((j, s, j), (j + 1, s, j + 1), (j + 1, s + 1, j + 1), (j, s + 1, j))]
+    out.append('kids 0')
+    L[start:end + 1] = out
+    while L and L[-1] == '':
+        L.pop()
+    open(TAIL_AC, 'w', encoding='latin-1').write('\n'.join(L) + '\n')
+    tail_texture().save(TAIL_BLUR)
+
+
 if __name__ == '__main__':
     colours = build_ac()
     open(os.path.join(ROT, 'AL3-Rotor-Base_rb.xml'), 'w', encoding='latin-1').write(base_xml())
     for k in range(U.NB):
         open(os.path.join(ROT, 'AL3-Rotor-Pale%d_rb.xml' % k), 'w', encoding='latin-1').write(blade_xml(k))
     tail()
+    tail_disc()
     print('main rotor: %d wedges per blade over %.0f deg at %.0f rpm, fan from %.0f rpm, blade gone at %.0f; colours %s'
           % (STRIPS, 360.0 / U.NB, RPM, SOLID_RPM, FADE_RPM, sorted(set(colours))))
-    print('tail rotor: blades fade out by %.0f rpm, the disc in from %.0f' % (TR_FADE, TR_SOLID))
+    print('tail rotor: blades fade out by %.0f rpm, the disc in from %.0f (a disc of %d rings x %d quads)' % (TR_FADE, TR_SOLID, TR_RINGS, TR_SEGS))
