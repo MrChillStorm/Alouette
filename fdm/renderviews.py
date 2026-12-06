@@ -61,14 +61,15 @@ HOIST_CAMERA = dict(x=-1.10, y=-1.58, z=0.98, heading=0.0, pitch=-90.0, roll=0.0
 DROP_PASSES = ('histogram-', 'copy-prev-luminance', 'bloom-', 'highlights', 'post', 'no-aa-display', 'fxaa', 'smaa-', 'debug-')
 DROP_BUFFERS = ('histogram', 'bloom', 'highlight', 'smaa-', 'final')
 NO_SHADOWS = ('csm2', 'csm3')               # the cascades from 40 m out
-LOD_SCALE = 2.0                             # models change to coarser levels of detail at half the distance. At 2 the terrain near the aircraft is a
-                                            # coarser tile than the main view's (/sim/rendering/debug-ground-colours = 2 shows it: yellow against
-                                            # green at 2 and 1, the same colour at 0.5), a tile without the airports' full cut-out. 0.5 shows the
-                                            # main view's tile but costs 8 fps at EFHK (40.7 -> 32.9, 2026-12-03): the geometry pass instead takes
-                                            # the terrain's depth farther (GROUND_DEPTH_BIAS), so what lies on it wins (ws30_old.vert). Moving the
-                                            # pavement nearer, in the shaders every view shares, swallowed the markings and roads in the pilot's view
-GROUND_DEPTH_BIAS = 0.15                    # a uniform of this pass alone (SimGear's scene pass reads <uniform>): the terrain farther by this
-                                            # fraction of its distance, 15 m at most (0.03 left a pale patch under the helicopter, 0.08 untested, 0.15 clears it, 12-03). A FlightGear without that reading ignores it (the fault returns)
+LOD_SCALE = 2.0                             # models change to coarser levels of detail at half the distance. Round the aircraft the terrain tile is the
+                                            # same fine one as in the main view only with SimGear's VPBScreenSizeLOD exemption for tiles near the
+                                            # aircraft (tile.getBound(); until 2026-12-06 it tested a radius of -1 and never fired, so this small screen
+                                            # drew the 1 degree tile there: lakes dark with a feathered edge, and pavement under the helicopter showing
+                                            # terrain, which a per-pass terrain depth bias of 0.15 (ground_depth_bias, ws30_old.vert) hid from 2026-12-03).
+                                            # With the exemption working the bias changes nothing (terrain share in the screen over the EFHK apron,
+                                            # bias 0 against 0.15: 6.2 % and 6.2 % tail camera, 2.4 % and 2.3 % mirror; the old SimGear at bias 0: 36.7 %),
+                                            # so the pass has none. A SimGear without the exemption shows the fault again. 0.5 costs 8 fps at EFHK
+                                            # (40.7 -> 32.9, 2026-12-03)
 SHADOW_MAP = 2048                           # the views' own sun shadow map (each cascade a quarter of it): FlightGear's own is
                                             # the user's setting (8192 by default), far more than a picture this small shows
 
@@ -117,9 +118,6 @@ def economise(root, source):
                         mine.append(c)
         child(p, 'cull-mask', '0x0')
     child(passes['geometry'], 'lod-scale', '%g' % LOD_SCALE)
-    bias = ET.SubElement(passes['geometry'], 'uniform')
-    child(bias, 'name', 'ground_depth_bias')
-    child(bias, 'value', '%g' % GROUND_DEPTH_BIAS)
     # their own, small sun shadow map, whatever the size of the main view's
     atlas = next(b for b in root.findall('buffer') if b.findtext('name', '').strip() == 'sun-shadowmap-atlas')
     for side in ('width', 'height'):

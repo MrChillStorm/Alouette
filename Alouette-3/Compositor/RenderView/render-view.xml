@@ -648,7 +648,7 @@
       <component>stencil</component>
       <buffer>depth-stencil</buffer>
     </attachment>
-  <lod-scale>2</lod-scale><uniform><name>ground_depth_bias</name><value>0.15</value></uniform></pass>
+  <lod-scale>2</lod-scale></pass>
 
   
   <pass>
