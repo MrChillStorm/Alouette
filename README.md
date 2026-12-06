@@ -1,6 +1,6 @@
 # Sud Aviation SA 316B Alouette III for FlightGear, with a JSBSim model of its articulated rotor
 
-![The Alouette III at 80 kt over forest near Helsinki in low evening sun, in FlightGear's HDR renderer](images/alouette3-in-flight.jpg)
+![The Alouette III at 80 kt over forest and a road near Helsinki in daylight, in FlightGear's HDR renderer](images/alouette3-in-flight.jpg)
 
 *The pictures here and the previews in the launcher were taken in a modified
 FlightGear build, with extra scenery and rendering: a terrain mesh built from
