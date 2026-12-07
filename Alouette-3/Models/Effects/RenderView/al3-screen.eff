@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The cockpit screen: the hoist or tail camera while that view is on, else the rear-view mirror. Written by fdm/renderviews.py. -->
+<!-- The cockpit screen: the hoist or tail camera while that view is on, else the rear-view mirror; with all views off the parent effect shows the dark screen texture. Written by fdm/renderviews.py. -->
 <PropertyList>
   <name>al3-screen</name>
   <inherits-from>Effects/model-transparent</inherits-from>

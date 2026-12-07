@@ -8,7 +8,8 @@ left as before: it does not read those properties, and the screen stays hidden.
 
 - A screen right of the right-hand pilot's panel shows what the rear-view mirror sees, larger than the mirror itself and
   flipped as a mirror reads: one camera at the mirror, aimed along what its domed glass reflects to the pilot's eye. A
-  click goes on to a tail camera, to a camera beside the rescue hoist looking down, and back (Nasal/render_screen.nas).
+  click goes on to a tail camera, to a camera beside the rescue hoist looking down, to a switched-off screen (dark, no view
+  drawn: what the mirror's picture costs in frame rate is back) and then to the mirror again (Nasal/render_screen.nas).
   The mirror's own glass is left as it is: seen from the seat it is a few dozen pixels, and the screen does its job.
 - An extra view draws the scene again, which costs frame rate. So that it costs less: only the view the screen shows is
   drawn, only while the screen is in sight (<shown-on>), and every second frame (frame-interval; 1 draws it every
@@ -234,7 +235,7 @@ def effects():
     os.makedirs(EFFECTS)
     # techniques 125 to 127 come before the parent's 128; mode: see Shaders/HDR/render-view.frag
     effect('al3-screen', 'Effects/model-transparent',
-           'The cockpit screen: the hoist or tail camera while that view is on, else the rear-view mirror.',
+           'The cockpit screen: the hoist or tail camera while that view is on, else the rear-view mirror; with all views off the parent effect shows the dark screen texture.',
            [technique(125, HOIST_VIEW, 'al3-hoistcam', 2, 1.0), technique(126, TAIL_VIEW, 'al3-tailcam', 2, 1.0),
             technique(127, MIRROR_VIEW, 'al3-mirror', 3, 1.0)])
 
@@ -320,19 +321,18 @@ def screen():
         return ('OBJECT poly\nname "%s"\n%snumvert 4\n%snumsurf 1\nSURF 0x20\nmat %d\nrefs 4\n0 0 0\n1 1 0\n2 1 1\n3 0 1\nkids 0\n'
                 % (name, line, verts, material))
 
-    # the loader keeps texture coordinates only for an object that names a texture: a white one, which the effect never reads
-    Image.new('RGBA', (8, 8), (255, 255, 255, 255)).save(os.path.join(SCREEN, 'screen.png'))
+    # the loader keeps texture coordinates only for an object that names a texture. The views' effect never reads it; the parent effect's
+    # fallback does, when no view is on (the switched-off screen): a dark glass, not a white one
+    Image.new('RGBA', (8, 8), (6, 8, 10, 255)).save(os.path.join(SCREEN, 'screen.png'))
     with open(os.path.join(SCREEN, 'screen.ac'), 'w') as f:
         f.write('AC3Db\n'
                 'MATERIAL "screen" rgb 1 1 1  amb 1 1 1  emis 0 0 0  spec 0 0 0  shi 10  trans 0\n'
                 'MATERIAL "bezel" rgb 0.02 0.02 0.02  amb 0.02 0.02 0.02  emis 0 0 0  spec 0.1 0.1 0.1  shi 20  trans 0\n'
                 'OBJECT world\nkids 2\n' + quad('al3-camera-screen', *SCREEN_SIZE, 0.0, 0, 'screen.png') +
                 quad('al3-camera-screen-bezel', SCREEN_SIZE[0] + 0.016, SCREEN_SIZE[1] + 0.016, 0.002, 1))
-    enabled = ''.join('          <property>/sim/rendering/render-views/view[%d]/enabled</property>\n' % v
-                      for v in (MIRROR_VIEW, TAIL_VIEW, HOIST_VIEW))
     with open(os.path.join(SCREEN, 'screen.xml'), 'w') as f:
         f.write('''<?xml version="1.0" encoding="utf-8"?>
-<!-- The cockpit screen: there only while FlightGear renders its views. Written by fdm/renderviews.py. -->
+<!-- The cockpit screen: there only while FlightGear renders its views (switched off: dark, all views off). Written by fdm/renderviews.py. -->
 <PropertyList>
   <path>screen.ac</path>
   <effect>
@@ -344,11 +344,7 @@ def screen():
     <object-name>al3-camera-screen</object-name>
     <object-name>al3-camera-screen-bezel</object-name>
     <condition>
-      <and>
-        <property>/sim/rendering/render-views/view[%d]/ready</property>
-        <or>
-%s        </or>
-      </and>
+      <property>/sim/rendering/render-views/view[%d]/ready</property>
     </condition>
   </animation>
   <animation>
@@ -365,12 +361,12 @@ def screen():
       <binding>
         <command>set-tooltip</command>
         <tooltip-id>al3-camera-screen</tooltip-id>
-        <label>Screen: mirror / tail camera / hoist camera</label>
+        <label>Screen: mirror / tail camera / hoist camera / off</label>
       </binding>
     </hovered>
   </animation>
 </PropertyList>
-''' % (PREFIX, MIRROR_VIEW, enabled))
+''' % (PREFIX, MIRROR_VIEW))
 
 
 # ------------------------------------------------------------------------------------------------ the set and model files

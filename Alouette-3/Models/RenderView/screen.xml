@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The cockpit screen: there only while FlightGear renders its views. Written by fdm/renderviews.py. -->
+<!-- The cockpit screen: there only while FlightGear renders its views (switched off: dark, all views off). Written by fdm/renderviews.py. -->
 <PropertyList>
   <path>screen.ac</path>
   <effect>
@@ -11,14 +11,7 @@
     <object-name>al3-camera-screen</object-name>
     <object-name>al3-camera-screen-bezel</object-name>
     <condition>
-      <and>
-        <property>/sim/rendering/render-views/view[0]/ready</property>
-        <or>
-          <property>/sim/rendering/render-views/view[0]/enabled</property>
-          <property>/sim/rendering/render-views/view[1]/enabled</property>
-          <property>/sim/rendering/render-views/view[2]/enabled</property>
-        </or>
-      </and>
+      <property>/sim/rendering/render-views/view[0]/ready</property>
     </condition>
   </animation>
   <animation>
@@ -35,7 +28,7 @@
       <binding>
         <command>set-tooltip</command>
         <tooltip-id>al3-camera-screen</tooltip-id>
-        <label>Screen: mirror / tail camera / hoist camera</label>
+        <label>Screen: mirror / tail camera / hoist camera / off</label>
       </binding>
     </hovered>
   </animation>
