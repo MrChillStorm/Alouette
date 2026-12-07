@@ -186,8 +186,10 @@
   </buffer>
 
   
+  <!-- red: the ambient occlusion (here: none, cleared to 1); green: how much of the sun the clouds keep from the ground (the cloud-shadow pass), as in the main view -->
   <buffer include="ao-buffer.xml">
     <name>ao-filtered</name>
+    <format>rg8</format>
   </buffer>
 
   
@@ -739,6 +741,25 @@
 </pass>
 
   
+  <!-- The clouds' shadows, as in the main view (hdr.xml): without them the screen was lit by the full sun under any sky, glints on the water included -->
+  <pass>
+    <name>cloud-shadow</name>
+    <type>quad</type>
+    <multiview>true</multiview>
+    <effect>Effects/HDR/cloud-shadow</effect>
+    <condition>
+      <property>/sim/rendering/hdr/ambient-occlusion/enabled</property>
+    </condition>
+    <binding>
+      <unit>2</unit>
+      <buffer>depth-stencil</buffer>
+    </binding>
+    <attachment>
+      <component>color0</component>
+      <buffer>ao-filtered</buffer>
+    </attachment>
+  </pass>
+
   <pass>
     <name>shading-opaque</name>
     <type>quad</type>
@@ -842,6 +863,11 @@
     <binding>
       <unit>9</unit>
       <buffer>prefiltered-envmap</buffer>
+    </binding>
+    <!-- the cloud shadow image (green), for the sun's glint on the water: as the main view lets the sun through the clouds -->
+    <binding>
+      <unit>7</unit>
+      <buffer>ao-filtered</buffer>
     </binding>
     <binding>
       <unit>11</unit>
