@@ -321,6 +321,19 @@
         <path>Aircraft/Alouette-3/Models/RenderView/screen.xml</path>
     </model>
     <!--== end of fdm/renderviews.py's screen model ==-->
+    <!-- The FLIR turret (Teledyne FLIR Star SAFIRE 380-HD, Models/FLIR/, built by thermal/pod/make_pod.py of the fg-rtt-demo tools), hung neck up from the nose
+         frame's inboard lower tube, in front of and to the right of the nose wheel; its ball centre is at the offsets. Slewed by /sim/flir/azimuth-deg and
+         /sim/flir/elevation-deg (Nasal/flir.nas); the camera view (render view 3) looks out of the ball. -->
+    <model>
+        <name>flir-turret</name>
+        <path>Aircraft/Alouette-3/Models/FLIR/star-safire-380hd.xml</path>
+        <offsets>
+            <x-m>-2.95</x-m>
+            <y-m>0.26</y-m>
+            <z-m>-0.655</z-m>
+            <heading-deg>0</heading-deg>
+        </offsets>
+    </model>
 	
 	
         <!--==============RESCUE=======================-->

@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The FLIR turret's sensor and picture: fgdata's thermal-post effect with the camera's settings (the whole frame,
+     no housing, no coarser detector grid; polarity, palette, equalisation, span and level offset from /sim/flir). Written by fdm/renderviews.py. -->
+<PropertyList>
+  <name>Aircraft/Alouette-3/Models/Effects/RenderView/al3-flir-post</name>
+  <parameters>
+    <auto type="float">1</auto>
+    <level-k type="float">285</level-k>
+    <level-offset-k>
+      <use>/sim/flir/level-offset-k</use>
+    </level-offset-k>
+    <span-k>
+      <use>/sim/flir/span-k</use>
+    </span-k>
+    <polarity>
+      <use>/sim/flir/polarity</use>
+    </polarity>
+    <palette>
+      <use>/sim/flir/palette</use>
+    </palette>
+    <noise-k type="float">0.02</noise-k>
+    <fixed-noise-k type="float">0</fixed-noise-k>
+    <resolution type="float">0</resolution>
+    <blur type="float">0.8</blur>
+    <mask type="float">0</mask>
+    <mask-radius type="float">0.46</mask-radius>
+    <mask-soft type="float">0.03</mask-soft>
+    <field-deg type="float">0</field-deg>
+    <housing type="float">0</housing>
+    <housing-gap type="float">1</housing-gap>
+    <field-y type="float">0</field-y>
+    <equalize>
+      <use>/sim/flir/equalize</use>
+    </equalize>
+    <lut-min-k type="float">200</lut-min-k>
+    <lut-max-k type="float">340</lut-max-k>
+  </parameters>
+  <technique n="1">
+    <pass>
+      <blend>
+        <active>true</active>
+        <source>src-alpha</source>
+        <destination>one-minus-src-alpha</destination>
+      </blend>
+      <program>
+        <vertex-shader>Shaders/HDR/quad.vert</vertex-shader>
+        <vertex-shader>Shaders/HDR/mvr.vert</vertex-shader>
+        <fragment-shader>Shaders/HDR/thermal_post.frag</fragment-shader>
+        <fragment-shader>Shaders/HDR/math.glsl</fragment-shader>
+        <fragment-shader>Shaders/HDR/mvr.frag</fragment-shader>
+      </program>
+      <define>
+        <name>QUAD_TEXCOORD_RAW</name>
+      </define>
+      <uniform>
+        <name>thermal_tex</name>
+        <type>sampler-2d</type>
+        <value type="int">0</value>
+      </uniform>
+      <uniform>
+        <name>lum_tex</name>
+        <type>sampler-2d</type>
+        <value type="int">1</value>
+      </uniform>
+      <uniform>
+        <name>thermal_lut_tex</name>
+        <type>sampler-2d</type>
+        <value type="int">2</value>
+      </uniform>
+      <uniform>
+        <name>thermal_equalize</name>
+        <type>float</type>
+        <value>
+          <use>equalize</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_lut_min_k</name>
+        <type>float</type>
+        <value>
+          <use>lut-min-k</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_lut_max_k</name>
+        <type>float</type>
+        <value>
+          <use>lut-max-k</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_auto</name>
+        <type>float</type>
+        <value>
+          <use>auto</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_level_k</name>
+        <type>float</type>
+        <value>
+          <use>level-k</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_level_offset_k</name>
+        <type>float</type>
+        <value>
+          <use>level-offset-k</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_span_k</name>
+        <type>float</type>
+        <value>
+          <use>span-k</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_polarity</name>
+        <type>float</type>
+        <value>
+          <use>polarity</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_palette</name>
+        <type>float</type>
+        <value>
+          <use>palette</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_noise_k</name>
+        <type>float</type>
+        <value>
+          <use>noise-k</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_fixed_noise_k</name>
+        <type>float</type>
+        <value>
+          <use>fixed-noise-k</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_resolution</name>
+        <type>float</type>
+        <value>
+          <use>resolution</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_blur</name>
+        <type>float</type>
+        <value>
+          <use>blur</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_mask</name>
+        <type>float</type>
+        <value>
+          <use>mask</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_mask_radius</name>
+        <type>float</type>
+        <value>
+          <use>mask-radius</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_mask_soft</name>
+        <type>float</type>
+        <value>
+          <use>mask-soft</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_field_deg</name>
+        <type>float</type>
+        <value>
+          <use>field-deg</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_housing</name>
+        <type>float</type>
+        <value>
+          <use>housing</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_field_y</name>
+        <type>float</type>
+        <value>
+          <use>field-y</use>
+        </value>
+      </uniform>
+      <uniform>
+        <name>thermal_housing_gap</name>
+        <type>float</type>
+        <value>
+          <use>housing-gap</use>
+        </value>
+      </uniform>
+    </pass>
+  </technique>
+</PropertyList>

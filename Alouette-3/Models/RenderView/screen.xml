@@ -28,7 +28,7 @@
       <binding>
         <command>set-tooltip</command>
         <tooltip-id>al3-camera-screen</tooltip-id>
-        <label>Screen: mirror / tail camera / hoist camera / off</label>
+        <label>Screen: mirror / tail camera / hoist camera / FLIR / off</label>
       </binding>
     </hovered>
   </animation>

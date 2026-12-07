@@ -195,5 +195,162 @@
    
 
 
+   <!--== FLIR turret (Nasal/flir.nas) ==-->
+   <!-- Alt+Left: FLIR turret slews left. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <key n="356">
+    <mod-alt>
+     <desc>FLIR turret slews left</desc>
+     <repeatable type="bool">false</repeatable>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.slew(-1, 0);</script>
+     </binding>
+     <mod-up>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.release();</script>
+      </binding>
+     </mod-up>
+    </mod-alt>
+    <mod-up>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.release();</script>
+     </binding>
+    </mod-up>
+   </key>
+
+   <!-- Alt+Right: FLIR turret slews right. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <key n="358">
+    <mod-alt>
+     <desc>FLIR turret slews right</desc>
+     <repeatable type="bool">false</repeatable>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.slew(1, 0);</script>
+     </binding>
+     <mod-up>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.release();</script>
+      </binding>
+     </mod-up>
+    </mod-alt>
+    <mod-up>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.release();</script>
+     </binding>
+    </mod-up>
+   </key>
+
+   <!-- Alt+Up: FLIR turret slews up. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <key n="357">
+    <mod-alt>
+     <desc>FLIR turret slews up</desc>
+     <repeatable type="bool">false</repeatable>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.slew(0, 1);</script>
+     </binding>
+     <mod-up>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.release();</script>
+      </binding>
+     </mod-up>
+    </mod-alt>
+    <mod-up>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.release();</script>
+     </binding>
+    </mod-up>
+   </key>
+
+   <!-- Alt+Down: FLIR turret slews down. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <key n="359">
+    <mod-alt>
+     <desc>FLIR turret slews down</desc>
+     <repeatable type="bool">false</repeatable>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.slew(0, -1);</script>
+     </binding>
+     <mod-up>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.release();</script>
+      </binding>
+     </mod-up>
+    </mod-alt>
+    <mod-up>
+     <binding>
+      <command>nasal</command>
+      <script>al3flir.release();</script>
+     </binding>
+    </mod-up>
+   </key>
+
+   <key n="5">
+    <name>Ctrl+e</name>
+    <desc>FLIR zoom in</desc>
+    <repeatable type="bool">false</repeatable>
+    <binding>
+     <command>nasal</command>
+     <script>al3flir.zoom(1);</script>
+    </binding>
+   </key>
+
+   <key n="15">
+    <name>Ctrl+o</name>
+    <desc>FLIR zoom out</desc>
+    <repeatable type="bool">false</repeatable>
+    <binding>
+     <command>nasal</command>
+     <script>al3flir.zoom(-1);</script>
+    </binding>
+   </key>
+
+   <key n="11">
+    <name>Ctrl+k</name>
+    <desc>FLIR white hot / black hot</desc>
+    <repeatable type="bool">false</repeatable>
+    <binding>
+     <command>nasal</command>
+     <script>al3flir.polarity();</script>
+    </binding>
+   </key>
+
+   <key n="6">
+    <name>Ctrl+f</name>
+    <desc>FLIR palette: grey / iron / rainbow</desc>
+    <repeatable type="bool">false</repeatable>
+    <binding>
+     <command>nasal</command>
+     <script>al3flir.palette();</script>
+    </binding>
+   </key>
+
+   <key n="17">
+    <name>Ctrl+q</name>
+    <desc>FLIR turret ahead and level / stowed</desc>
+    <repeatable type="bool">false</repeatable>
+    <binding>
+     <command>nasal</command>
+     <script>al3flir.home();</script>
+    </binding>
+   </key>
+
+   <key n="4">
+    <name>Ctrl+d</name>
+    <desc>Cockpit screen: FLIR picture / mirror</desc>
+    <repeatable type="bool">false</repeatable>
+    <binding>
+     <command>nasal</command>
+     <script>al3screen.flir();</script>
+    </binding>
+   </key>
+
   </keyboard>
 </PropertyList>

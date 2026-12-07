@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The cockpit screen with the rear-view mirror's picture and two cameras, for a FlightGear that renders extra views into
-textures.
+"""The cockpit screen with the rear-view mirror's picture, two cameras and the FLIR turret's thermal camera, for a FlightGear that
+renders extra views into textures.
 
 Stock FlightGear 2024.2 cannot draw a second view of the scene into a texture. A FlightGear built with the render-view
 patch can: it reads /sim/rendering/render-views. This writes what the aircraft needs for that. Any other FlightGear is
@@ -8,8 +8,13 @@ left as before: it does not read those properties, and the screen stays hidden.
 
 - A screen right of the right-hand pilot's panel shows what the rear-view mirror sees, larger than the mirror itself and
   flipped as a mirror reads: one camera at the mirror, aimed along what its domed glass reflects to the pilot's eye. A
-  click goes on to a tail camera, to a camera beside the rescue hoist looking down, to a switched-off screen (dark, no view
-  drawn: what the mirror's picture costs in frame rate is back) and then to the mirror again (Nasal/render_screen.nas).
+  click goes on to a tail camera, to a camera beside the rescue hoist looking down, to the FLIR turret's thermal camera, to a
+  switched-off screen (dark, no view drawn: what the mirror's picture costs in frame rate is back) and then to the mirror again
+  (Nasal/render_screen.nas).
+- The FLIR view looks out of the ball of the turret hung from the nose frame (Models/FLIR, Models/Alouette-III-sc_jsb.xml), where Nasal/flir.nas
+  aims it with the turret's azimuth and elevation and the zoom. Its picture is the thermal image of fgdata's thermal imaging
+  (Compositor/HDR/hdr.xml, the thermal-* passes), made by its own pipeline Compositor/RenderView/render-view-thermal.xml and a sensor effect with
+  the camera's settings (Models/Effects/RenderView/al3-flir-post.eff); the screen shows it as it is (mode 4 of Shaders/HDR/render-view.frag).
   The mirror's own glass is left as it is: seen from the seat it is a few dozen pixels, and the screen does its job.
 - An extra view draws the scene again, which costs frame rate. So that it costs less: only the view the screen shows is
   drawn, only while the screen is in sight (<shown-on>), and every second frame (frame-interval; 1 draws it every
@@ -17,14 +22,16 @@ left as before: it does not read those properties, and the screen stays hidden.
   shadow cascades (shadows reach 40 m: the aircraft's own on the ground stays) and the finer levels of distant models,
   and has its own small sun shadow map.
 - The extra views' pipeline is FlightGear's own HDR pipeline cut down (FGDATA/Compositor/HDR, GPL-2.0-or-later, by the
-  FlightGear authors): run this again when FlightGear's changes.
+  FlightGear authors). Compositor/RenderView/render-view.xml has had hand edits since it was cut (see regenerate()), so a normal run leaves it
+  alone and builds the FLIR view's pipeline from it, with fgdata's thermal passes added; '--regenerate' cuts render-view.xml afresh.
 
-    python3 renderviews.py FGDATA
+    python3 renderviews.py FGDATA [--regenerate]
 
-writes Compositor/RenderView, Models/Effects/RenderView and Models/RenderView, and edits Alouette-3-set.xml and
-Models/Alouette-III-sc_jsb.xml (idempotent). Written by hand: Shaders/HDR/render-view.frag, Nasal/render_screen.nas.
+writes Compositor/RenderView/render-view-thermal.xml, Models/Effects/RenderView and Models/RenderView, and edits Alouette-3-set.xml and
+Models/Alouette-III-sc_jsb.xml (idempotent). Written by hand: Shaders/HDR/render-view.frag, Nasal/render_screen.nas, Nasal/flir.nas, the turret's model
+entry in Alouette-III-sc_jsb.xml, its keys in Inputs/key_bindings.xml.
 """
-import math, os, shutil, sys
+import copy, math, os, shutil, sys
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -49,7 +56,12 @@ SCREEN_SIZE = (0.20, 0.15)
 CAMERA_SIZE = (384, 288)                    # each view's picture, pixels: the screen's shape
 FRAME_INTERVAL = 2                          # the extra views are drawn every second frame; two on show take turns
 # views by index, as in the set file and the effects (FlightGear's patch offers four)
-MIRROR_VIEW, TAIL_VIEW, HOIST_VIEW = 0, 1, 2
+MIRROR_VIEW, TAIL_VIEW, HOIST_VIEW, FLIR_VIEW = 0, 1, 2, 3
+# the FLIR turret's ball centre, model frame (the offsets of 'flir-turret' in Alouette-III-sc_jsb.xml); the camera looks out of it. Its near plane is
+# outside the turret (the shell is 0.19 m round the centre); Nasal/flir.nas sets the heading, pitch and field of view every frame.
+FLIR_BALL = (-2.95, 0.26, -0.655)
+FLIR_CAMERA = dict(x=FLIR_BALL[0], y=FLIR_BALL[1], z=FLIR_BALL[2], heading=0.0, pitch=0.0, roll=0.0, fov=30.0, near=0.25)
+FLIR_SIZE = (512, 384)                      # the thermal picture's pixels (the other views' are 384 x 288)
 # the tail camera: above the tail rotor, looking forward over the aircraft
 TAIL_CAMERA = dict(x=6.6, y=0.0, z=1.9, heading=0.0, pitch=-14.0, roll=0.0, fov=75.0, near=0.1)
 # the hoist camera: straight down, the nose at the top of the picture. The arm swung out holds the cable at about
@@ -128,17 +140,71 @@ def economise(root, source):
         e.text = str(SHADOW_MAP)
 
 
-def pipeline(fgdata):
+def is_thermal(node):
+    name = node.findtext('name', '').strip()
+    return name.startswith('thermal') or name == 'reset-thermal-luminance'
+
+
+def thermalise(root):
+    """the pipeline for the FLIR view: fgdata's thermal passes (the scene as apparent temperature, the sensor's own metering and automatic gain) always
+    on instead of while the main view's thermal imaging is on, the sensor and its eyepiece writing the picture into render-view-output (a half-float
+    buffer: the picture is a display's grey levels, which the 11-bit floats of the others would band) with the camera's settings (al3-flir-post)"""
+    for p in root.findall('pass'):
+        name = p.findtext('name', '').strip()
+        if not is_thermal(p):
+            continue
+        condition = p.find('render-condition')
+        if name in ('thermal-scene', 'thermal-post'):
+            if condition is not None:
+                p.remove(condition)
+        elif condition is not None:
+            # the sensor's metering follows the exposure's updates, as in the main view
+            for c in list(condition):
+                condition.remove(c)
+            ET.SubElement(condition, 'property').text = '/sim/rendering/hdr/exposure-update'
+        if name == 'thermal-post':
+            p.find('effect').text = PREFIX + 'Models/Effects/RenderView/al3-flir-post'
+            for a in p.findall('attachment'):
+                if a.findtext('buffer', '').strip() == 'final':
+                    a.find('buffer').text = 'render-view-output'
+    for b in root.findall('buffer'):
+        if b.findtext('name', '').strip() == 'render-view-output':
+            b.find('format').text = 'rgba16f'
+
+
+def write_pipeline(root, source, name, note):
+    buffers = {b.findtext('name', '').strip() for b in root.findall('buffer')}
+    for p in root.findall('pass'):
+        for ref in p.findall('binding') + p.findall('attachment') + p.findall('image-binding'):
+            # an attachment may name only a face or a layer (the shadow passes of hdr.xml do; their buffer comes from the file they include)
+            if ref.findtext('buffer', '').strip():
+                assert ref.findtext('buffer', '').strip() in buffers, (name, p.findtext('name'), 'uses a dropped buffer')
+        assert p.findtext('type') in ('compute', 'csm') or p.findall('attachment') or p.get('include') == 'csm-pass.xml', (
+            p.findtext('name'), 'would draw over the window')
+    for node in root.iter():
+        if node.get('include') and not os.path.exists(os.path.join(PIPELINE, node.get('include'))):
+            shutil.copy(os.path.join(source, node.get('include')), PIPELINE)
+    text = ET.tostring(root, encoding='unicode')
+    with open(os.path.join(PIPELINE, name + '.xml'), 'w') as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n<!-- FlightGear\'s HDR pipeline (Compositor/HDR/hdr.xml, GPL-2.0-or-later, the FlightGear\n'
+                '     authors) cut down for a view into a texture. %sWritten by fdm/renderviews.py (see there). -->\n' % note + text.rstrip() + '\n')
+    return len(root.findall('pass'))
+
+
+def regenerate(fgdata):
     """FlightGear's HDR pipeline without what a picture for a mirror or a screen does not need: automatic exposure (it stays at
     the 0 EV it is reset to; the effect showing the texture applies the main view's), bloom, pick highlights, tone mapping,
-    antialiasing and the debug passes. It ends at the demosaiced HDR picture, in the buffer render-view-output."""
+    antialiasing and the debug passes. It ends at the demosaiced HDR picture, in the buffer render-view-output.
+
+    Not part of a normal run: Compositor/RenderView/render-view.xml has been edited by hand since (the cloud shadow pass, the ambient occlusion's
+    filtered rg8 buffer, the water pass reading unit 7: a full run would overwrite them), so only 'python3 renderviews.py FGDATA --regenerate' writes it."""
     source = os.path.join(fgdata, 'Compositor', 'HDR')
     root = ET.parse(os.path.join(source, 'hdr.xml')).getroot()
     root.find('name').text = 'RenderView'
     for node in list(root):
         if node.tag in ('pass', 'buffer'):
             drop = DROP_PASSES if node.tag == 'pass' else DROP_BUFFERS
-            if node.findtext('name', '').strip().startswith(drop):
+            if is_thermal(node) or node.findtext('name', '').strip().startswith(drop):
                 root.remove(node)
     renamed = 0
     for node in root.iter():
@@ -147,24 +213,29 @@ def pipeline(fgdata):
             renamed += 1
     assert renamed == 2, 'hdr.xml is not the file this was written for'
     economise(root, source)
-    buffers = {b.findtext('name', '').strip() for b in root.findall('buffer')}
-    for p in root.findall('pass'):
-        for ref in p.findall('binding') + p.findall('attachment') + p.findall('image-binding'):
-            # an attachment may name only a face or a layer (the shadow passes of hdr.xml do; their buffer comes from the file they include)
-            if ref.findtext('buffer', '').strip():
-                assert ref.findtext('buffer', '').strip() in buffers, (p.findtext('name'), 'uses a dropped buffer')
-        assert p.findtext('type') in ('compute', 'csm') or p.findall('attachment') or p.get('include') == 'csm-pass.xml', (
-            p.findtext('name'), 'would draw over the window')
     shutil.rmtree(PIPELINE, ignore_errors=True)
     os.makedirs(PIPELINE)
-    for node in root.iter():
-        if node.get('include'):
-            shutil.copy(os.path.join(source, node.get('include')), PIPELINE)
-    text = ET.tostring(root, encoding='unicode')
-    with open(os.path.join(PIPELINE, 'render-view.xml'), 'w') as f:
-        f.write('<?xml version="1.0" encoding="utf-8"?>\n<!-- FlightGear\'s HDR pipeline (Compositor/HDR/hdr.xml, GPL-2.0-or-later, the FlightGear\n'
-                '     authors) cut down for a view into a texture. Written by fdm/renderviews.py (see there). -->\n' + text.rstrip() + '\n')
-    return len(root.findall('pass'))
+    return write_pipeline(root, source, 'render-view', '')
+
+
+def flir_pipeline(fgdata):
+    """The FLIR view's pipeline: the views' pipeline as it is on disk, with fgdata's thermal imaging passes and buffers added (and set up as thermalise()
+    says). Returns the number of passes, 0 if fgdata has no thermal imaging."""
+    source = os.path.join(fgdata, 'Compositor', 'HDR')
+    hdr = ET.parse(os.path.join(source, 'hdr.xml')).getroot()
+    added = [n for n in hdr if n.tag in ('pass', 'buffer') and is_thermal(n)]
+    if not any(n.findtext('name', '').strip() == 'thermal-post' for n in added):
+        return 0
+    root = ET.parse(os.path.join(PIPELINE, 'render-view.xml')).getroot()
+    assert not any(is_thermal(n) for n in root), 'the views\' pipeline has thermal passes of its own'
+    last_buffer = max(i for i, n in enumerate(root) if n.tag == 'buffer')
+    for i, n in enumerate([n for n in added if n.tag == 'buffer']):
+        root.insert(last_buffer + 1 + i, n)
+    for n in added:
+        if n.tag == 'pass':
+            root.append(n)
+    thermalise(root)
+    return write_pipeline(root, source, 'render-view-thermal', 'With fgdata\'s thermal imaging passes, for the FLIR view. ')
 
 
 # ------------------------------------------------------------------------------------------------ the two effects
@@ -230,14 +301,48 @@ def effect(name, parent, note, techniques):
         f.write(text)
 
 
-def effects():
+FLIR_SENSOR = {                             # the FLIR sensor and picture (fgdata's thermal_post.frag), constants; the live ones are in FLIR_LIVE
+    'auto': 1.0, 'level-k': 285.0, 'noise-k': 0.02, 'fixed-noise-k': 0.0,
+    'resolution': 0.0,                      # the picture is the sensor's own: no coarser detector grid
+    'blur': 0.8, 'mask': 0.0, 'mask-radius': 0.46, 'mask-soft': 0.03, 'field-deg': 0.0, 'housing': 0.0, 'housing-gap': 1.0, 'field-y': 0.0,
+    'lut-min-k': 200.0, 'lut-max-k': 340.0}
+FLIR_LIVE = {'polarity': '/sim/flir/polarity', 'palette': '/sim/flir/palette', 'equalize': '/sim/flir/equalize', 'span-k': '/sim/flir/span-k',
+             'level-offset-k': '/sim/flir/level-offset-k'}
+
+
+def flir_post_effect(fgdata):
+    """fgdata's thermal-post effect (the sensor and eyepiece) with the camera's settings: the whole frame, no housing, the detector's own pixels"""
+    tree = ET.parse(os.path.join(fgdata, 'Effects', 'HDR', 'thermal-post.eff'))
+    root = tree.getroot()
+    root.find('name').text = PREFIX + 'Models/Effects/RenderView/al3-flir-post'
+    for e in root.find('parameters'):
+        for c in list(e):
+            e.remove(c)
+        if e.tag in FLIR_LIVE:
+            ET.SubElement(e, 'use').text = FLIR_LIVE[e.tag]
+        else:
+            e.text = '%g' % FLIR_SENSOR[e.tag]
+            e.set('type', 'float')
+    assert set(FLIR_SENSOR) | set(FLIR_LIVE) == {e.tag for e in root.find('parameters')}, 'thermal-post.eff is not the file this was written for'
+    ET.indent(tree, space='  ')
+    with open(os.path.join(EFFECTS, 'al3-flir-post.eff'), 'w') as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n<!-- The FLIR turret\'s sensor and picture: fgdata\'s thermal-post effect with the camera\'s settings (the whole frame,\n'
+                '     no housing, no coarser detector grid; polarity, palette, equalisation, span and level offset from /sim/flir). Written by fdm/renderviews.py. -->\n'
+                + ET.tostring(root, encoding='unicode') + '\n')
+
+
+def effects(fgdata, thermal):
     shutil.rmtree(EFFECTS, ignore_errors=True)
     os.makedirs(EFFECTS)
-    # techniques 125 to 127 come before the parent's 128; mode: see Shaders/HDR/render-view.frag
+    # techniques 124 to 127 come before the parent's 128; mode: see Shaders/HDR/render-view.frag
+    techniques = [technique(125, HOIST_VIEW, 'al3-hoistcam', 2, 1.0), technique(126, TAIL_VIEW, 'al3-tailcam', 2, 1.0),
+                  technique(127, MIRROR_VIEW, 'al3-mirror', 3, 1.0)]
+    if thermal:
+        techniques.insert(0, technique(124, FLIR_VIEW, 'al3-flir', 4, 1.0))
+        flir_post_effect(fgdata)
     effect('al3-screen', 'Effects/model-transparent',
-           'The cockpit screen: the hoist or tail camera while that view is on, else the rear-view mirror; with all views off the parent effect shows the dark screen texture.',
-           [technique(125, HOIST_VIEW, 'al3-hoistcam', 2, 1.0), technique(126, TAIL_VIEW, 'al3-tailcam', 2, 1.0),
-            technique(127, MIRROR_VIEW, 'al3-mirror', 3, 1.0)])
+           'The cockpit screen: the FLIR, hoist or tail camera while that view is on, else the rear-view mirror; with all views off the parent effect shows the dark screen texture.',
+           techniques)
 
 
 # ------------------------------------------------------------------------------------------------ the mirror's camera
@@ -361,7 +466,7 @@ def screen():
       <binding>
         <command>set-tooltip</command>
         <tooltip-id>al3-camera-screen</tooltip-id>
-        <label>Screen: mirror / tail camera / hoist camera / off</label>
+        <label>Screen: mirror / tail camera / hoist camera / FLIR / off</label>
       </binding>
     </hovered>
   </animation>
@@ -395,33 +500,35 @@ def shown_on(surfaces):
     return '        <shown-on>\n' + xml + '        </shown-on>\n'
 
 
-def view(index, name, texture, camera, width, height, enabled, surfaces):
+def view(index, name, texture, camera, width, height, enabled, surfaces, compositor='render-view'):
     keys = ('x-m', 'y-m', 'z-m', 'heading-deg', 'pitch-deg', 'roll-deg', 'fov-deg', 'near-m')
     values = (camera[k] for k in ('x', 'y', 'z', 'heading', 'pitch', 'roll', 'fov', 'near'))
     body = ''.join('          <%s type="double">%.4f</%s>\n' % (k, v, k) for k, v in zip(keys, values))
     return ('      <view n="%d">\n        <name>%s</name>\n        <texture>%s</texture>\n'
-            '        <compositor>%sCompositor/RenderView/render-view</compositor>\n        <width type="int">%d</width>\n'
+            '        <compositor>%sCompositor/RenderView/%s</compositor>\n        <width type="int">%d</width>\n'
             '        <height type="int">%d</height>\n        <enabled type="bool">%s</enabled>\n        <frame-interval type="int">%d</frame-interval>\n'
-            '%s        <camera>\n%s        </camera>\n      </view>\n') % (index, name, texture, PREFIX, width, height,
+            '%s        <camera>\n%s        </camera>\n      </view>\n') % (index, name, texture, PREFIX, compositor, width, height,
                                                                          'true' if enabled else 'false', FRAME_INTERVAL, shown_on(surfaces), body)
 
 
-def configure(camera):
+def configure(camera, thermal):
     with open(SET, encoding='utf-8', errors='surrogateescape', newline='') as f:
         s = f.read()
     screen_surface = screen_corners(*SCREEN_SIZE)
     # the mirror's picture is seen on the screen unless a camera has taken the screen
     the_mirror = [(screen_surface, '<not><or>' + ''.join(
-        '<property>/sim/rendering/render-views/view[%d]/enabled</property>' % v for v in (TAIL_VIEW, HOIST_VIEW)) + '</or></not>')]
+        '<property>/sim/rendering/render-views/view[%d]/enabled</property>' % v for v in (TAIL_VIEW, HOIST_VIEW, FLIR_VIEW)) + '</or></not>')]
     views = ('    <!-- views rendered into textures: only a FlightGear with the render-view patch reads these -->\n'
              '    <rendering>\n      <render-views>\n' +
              view(MIRROR_VIEW, 'rear-view mirror', 'al3-mirror', camera, *CAMERA_SIZE, True, the_mirror) +
              view(TAIL_VIEW, 'tail camera', 'al3-tailcam', TAIL_CAMERA, *CAMERA_SIZE, False, [(screen_surface, '')]) +
              view(HOIST_VIEW, 'hoist camera', 'al3-hoistcam', HOIST_CAMERA, *CAMERA_SIZE, False, [(screen_surface, '')]) +
+             (view(FLIR_VIEW, 'FLIR camera', 'al3-flir', FLIR_CAMERA, *FLIR_SIZE, False, [(screen_surface, '')], 'render-view-thermal')
+              if thermal else '') +
              '      </render-views>\n    </rendering>\n')
     s = marked(s, 'render views', views, '\n <sim>\n')
-    s = marked(s, 'screen script', '    <al3screen>\n        <file>%sNasal/render_screen.nas</file>\n    </al3screen>\n' % PREFIX,
-               '\n<nasal>\n')
+    s = marked(s, 'screen script', '    <al3screen>\n        <file>%sNasal/render_screen.nas</file>\n    </al3screen>\n'
+               '    <al3flir>\n        <file>%sNasal/flir.nas</file>\n    </al3flir>\n' % (PREFIX, PREFIX), '\n<nasal>\n')
     with open(SET, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
         f.write(s)
     with open(MAIN, encoding='latin-1', newline='') as f:
@@ -433,15 +540,18 @@ def configure(camera):
 
 
 def main():
-    if len(sys.argv) != 2 or not os.path.isfile(os.path.join(sys.argv[1], 'Compositor', 'HDR', 'hdr.xml')):
-        sys.exit('usage: python3 renderviews.py FGDATA   (FlightGear\'s data directory)')
-    passes = pipeline(sys.argv[1])
-    effects()
+    if len(sys.argv) not in (2, 3) or not os.path.isfile(os.path.join(sys.argv[1], 'Compositor', 'HDR', 'hdr.xml')):
+        sys.exit('usage: python3 renderviews.py FGDATA [--regenerate]   (FlightGear\'s data directory; --regenerate: the views\' pipeline from hdr.xml, see regenerate())')
+    fgdata = sys.argv[1]
+    plain = regenerate(fgdata) if '--regenerate' in sys.argv else 0
+    thermal = flir_pipeline(fgdata)
+    effects(fgdata, thermal)
     screen()
     camera = mirror_camera()
-    configure(camera)
-    print('render views: pipeline of %d passes; mirror camera at (%.3f, %.3f, %.3f), heading %.1f, pitch %.1f, %.1f deg wide, %dx%d' % (
-        passes, camera['x'], camera['y'], camera['z'], camera['heading'], camera['pitch'], camera['fov'], *CAMERA_SIZE))
+    configure(camera, thermal)
+    print('render views: pipeline %s; FLIR view: %s; mirror camera at (%.3f, %.3f, %.3f), heading %.1f, pitch %.1f, %.1f deg wide, %dx%d' % (
+        'regenerated, %d passes' % plain if plain else 'as it is', '%d passes' % thermal if thermal else 'none, fgdata has no thermal imaging',
+        camera['x'], camera['y'], camera['z'], camera['heading'], camera['pitch'], camera['fov'], *CAMERA_SIZE))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!-- Teledyne FLIR Star SAFIRE 380-HD turret (datasheet: 380 mm x 475 mm, 6-axis stabilised, azimuth 360 deg continuous, elevation +30 to -120 deg).
+     Origin: the gimbal's centre (the ball's); the boresight is forward. Mount it neck up (a nose or belly mount: the offsets and the heading belong in the
+     aircraft's own model file). Drive it from the properties below, in degrees; zero looks straight ahead and level. -->
+<PropertyList>
+  <path>star-safire-380hd.ac</path>
+  <animation>
+    <type>rotate</type>
+    <object-name>azimuth</object-name>
+    <property>/sim/flir/azimuth-deg</property>
+    <factor>-1</factor>
+    <axis><x>0</x><y>0</y><z>1</z></axis>
+    <center><x-m>0</x-m><y-m>0</y-m><z-m>0</z-m></center>
+  </animation>
+  <animation>
+    <type>rotate</type>
+    <object-name>elevation</object-name>
+    <property>/sim/flir/elevation-deg</property>
+    <min-deg>-120</min-deg>
+    <max-deg>30</max-deg>
+    <axis><x>0</x><y>1</y><z>0</z></axis>
+    <center><x-m>0</x-m><y-m>0</y-m><z-m>0</z-m></center>
+  </animation>
+</PropertyList>
