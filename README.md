@@ -164,7 +164,13 @@ pointing at it), and pick **Sud Aviation SA 316B Alouette III (JSBSim)**.
   the mirror): `Alt`+arrows slew the nose turret, `Alt`+`Shift`+Up/Down or
   `Ctrl-e`/`Ctrl-o` zoom in and out (30, 10, 3.5 and 1.2 degree fields),
   `Ctrl-k` white hot or black hot, `Ctrl-f` grey, iron or rainbow palette,
-  `Ctrl-q` turret ahead and level, then stowed.
+  `Ctrl-q` turret ahead and level, then stowed, `Alt`+`Shift`+Right fires the
+  laser rangefinder, `Alt`+`Shift`+Left shows or hides the symbology. The
+  symbology is laid out after a Star SAFIRE HD's video: the helicopter's
+  position, speed, heading and altitude, UTC, a north arrow and a compass tape
+  of the line of sight, the ground point under the crosshair with its slant
+  range, the laser's last return, the zoom with the picture's width on the
+  ground, and the turret's elevation and azimuth dials.
 - **Trims** are FlightGear's: in a hover the Alouette needs the stick aft and
   a little left, and right pedal.
 

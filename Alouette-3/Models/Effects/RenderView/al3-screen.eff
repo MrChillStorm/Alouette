@@ -22,6 +22,15 @@
         <type>buffer</type>
         <buffer>al3-flir</buffer>
       </texture-unit>
+      <texture-unit>
+        <unit>3</unit>
+        <type>2d</type>
+        <image>Aircraft/Alouette-3/Models/RenderView/no-symbology.png</image>
+        <filter>linear</filter>
+        <mag-filter>linear</mag-filter>
+        <wrap-s>clamp-to-edge</wrap-s>
+        <wrap-t>clamp-to-edge</wrap-t>
+      </texture-unit>
       <blend>
         <active>true</active>
         <source-rgb>src-alpha</source-rgb>
@@ -82,6 +91,11 @@
         <name>clouds_depth_tex</name>
         <type>sampler-2d</type>
         <value type="int">15</value>
+      </uniform>
+      <uniform>
+        <name>symbology_tex</name>
+        <type>sampler-2d</type>
+        <value type="int">3</value>
       </uniform>
     </pass>
   </technique>

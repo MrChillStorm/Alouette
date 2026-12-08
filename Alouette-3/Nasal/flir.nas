@@ -12,7 +12,7 @@
 # (thermal/camera-in-use, Nasal/thermal.nas of fgdata). When the screen shows something else the turret goes back to its stowed position.
 #
 # Keys (Inputs/key_bindings.xml): Alt+arrows slew, Alt+Shift+Up / Down or Ctrl+E / Ctrl+O zoom in / out, Ctrl+K polarity, Ctrl+F palette, Ctrl+Q ahead / stowed,
-# Ctrl+D the FLIR picture on the screen / back to the mirror.
+# Ctrl+D the FLIR picture on the screen / back to the mirror; Alt+Shift+Right the laser rangefinder, Alt+Shift+Left the symbology (Nasal/flir_symbology.nas).
 
 var P = "/sim/flir/";
 var VIEW = "/sim/rendering/render-views/view[3]/";
@@ -144,6 +144,13 @@ var home = func {
 }
 
 var stow = func { goal = [0.0, STOWED]; release(); }
+
+# the turret's mode, as the symbology names it (Nasal/flir_symbology.nas): going to or in the stowed position, going ahead, or the keys' rate
+var mode_name = func {
+    if (goal != nil)
+        return goal[1] == STOWED ? "STOW" : "FWD";
+    return gp(P ~ "elevation-deg", 0.0) <= STOWED + 0.5 ? "STOW" : "RATE";
+}
 
 # The screen shows the FLIR picture or it does not: the turret comes out, or after a moment goes back in
 var switched = func(n) {

@@ -28,7 +28,8 @@ left as before: it does not read those properties, and the screen stays hidden.
     python3 renderviews.py FGDATA [--regenerate]
 
 writes Compositor/RenderView/render-view-thermal.xml, Models/Effects/RenderView and Models/RenderView, and edits Alouette-3-set.xml and
-Models/Alouette-III-sc_jsb.xml (idempotent). Written by hand: Shaders/HDR/render-view.frag, Nasal/render_screen.nas, Nasal/flir.nas, the turret's model
+Models/Alouette-III-sc_jsb.xml (idempotent). Written by hand: Shaders/HDR/render-view.frag, Nasal/render_screen.nas, Nasal/flir.nas,
+Nasal/flir_symbology.nas (the FLIR screen's symbology, a Canvas on texture unit SYMBOLOGY_UNIT of the FLIR technique), the turret's model
 entry in Alouette-III-sc_jsb.xml, its keys in Inputs/key_bindings.xml.
 """
 import copy, math, os, shutil, sys
@@ -243,8 +244,13 @@ def flir_pipeline(fgdata):
 SHADER = PREFIX + 'Shaders/HDR/render-view.frag'
 
 
-def technique(n, view, texture, mode, gain):
-    """used only while FlightGear reports the view built and enabled; else the next technique down, the parent effect's"""
+SYMBOLOGY_UNIT = 3                          # the 'emissive' unit of a Canvas placement (FlightGear's Canvas/texture_replace.cxx)
+
+
+def technique(n, view, texture, mode, gain, symbology=False):
+    """used only while FlightGear reports the view built and enabled; else the next technique down, the parent effect's. With symbology the
+    pass also reads texture unit SYMBOLOGY_UNIT, where Nasal/flir_symbology.nas places its Canvas (a placement's texture overrides what the
+    effect binds there); the effect's own texture there is a transparent one, so without the Canvas the screen shows the picture alone"""
     uniforms = [('render_view_tex', 'sampler-2d', '<value type="int">2</value>'),
                 ('render_view_mode', 'int', '<value type="int">%d</value>' % mode),
                 ('render_view_gain', 'float', '<value type="float">%g</value>' % gain),
@@ -253,6 +259,14 @@ def technique(n, view, texture, mode, gain):
                 ('lum_tex', 'sampler-2d', '<value type="int">14</value>'),
                 ('exposure_compensation', 'float', '<value><use>exposure-compensation</use></value>'),
                 ('clouds_depth_tex', 'sampler-2d', '<value type="int">15</value>')]
+    overlay = ''
+    if symbology:
+        uniforms.append(('symbology_tex', 'sampler-2d', '<value type="int">%d</value>' % SYMBOLOGY_UNIT))
+        overlay = ('      <texture-unit>\n        <unit>%d</unit>\n        <type>2d</type>\n'
+                   '        <image>%sModels/RenderView/no-symbology.png</image>\n'
+                   '        <filter>linear</filter>\n        <mag-filter>linear</mag-filter>\n'
+                   '        <wrap-s>clamp-to-edge</wrap-s>\n        <wrap-t>clamp-to-edge</wrap-t>\n      </texture-unit>\n'
+                   % (SYMBOLOGY_UNIT, PREFIX))
     body = ''.join('      <uniform>\n        <name>%s</name>\n        <type>%s</type>\n        %s\n      </uniform>\n' % u for u in uniforms)
     vertex = ('model_transparent.vert', 'logarithmic_depth.glsl', 'aerial_perspective.glsl', 'mvr.vert')
     fragment = ('math.glsl', 'logarithmic_depth.glsl', 'exposure.glsl', 'forward_pack.glsl', 'mvr.frag')
@@ -278,7 +292,7 @@ def technique(n, view, texture, mode, gain):
         <type>buffer</type>
         <buffer>%s</buffer>
       </texture-unit>
-      <blend>
+%s      <blend>
         <active>true</active>
         <source-rgb>src-alpha</source-rgb>
         <destination-rgb>one-minus-src-alpha</destination-rgb>
@@ -291,7 +305,7 @@ def technique(n, view, texture, mode, gain):
 %s      </program>
 %s    </pass>
   </technique>
-''' % (n, view, view, texture, shaders, body)
+''' % (n, view, view, texture, overlay, shaders, body)
 
 
 def effect(name, parent, note, techniques):
@@ -338,7 +352,7 @@ def effects(fgdata, thermal):
     techniques = [technique(125, HOIST_VIEW, 'al3-hoistcam', 2, 1.0), technique(126, TAIL_VIEW, 'al3-tailcam', 2, 1.0),
                   technique(127, MIRROR_VIEW, 'al3-mirror', 3, 1.0)]
     if thermal:
-        techniques.insert(0, technique(124, FLIR_VIEW, 'al3-flir', 4, 1.0))
+        techniques.insert(0, technique(124, FLIR_VIEW, 'al3-flir', 4, 1.0, symbology=True))
         flir_post_effect(fgdata)
     effect('al3-screen', 'Effects/model-transparent',
            'The cockpit screen: the FLIR, hoist or tail camera while that view is on, else the rear-view mirror; with all views off the parent effect shows the dark screen texture.',
@@ -429,6 +443,8 @@ def screen():
     # the loader keeps texture coordinates only for an object that names a texture. The views' effect never reads it; the parent effect's
     # fallback does, when no view is on (the switched-off screen): a dark glass, not a white one
     Image.new('RGBA', (8, 8), (6, 8, 10, 255)).save(os.path.join(SCREEN, 'screen.png'))
+    # the FLIR technique's texture for the symbology while no Canvas is placed there: nothing drawn over the picture
+    Image.new('RGBA', (4, 4), (0, 0, 0, 0)).save(os.path.join(SCREEN, 'no-symbology.png'))
     with open(os.path.join(SCREEN, 'screen.ac'), 'w') as f:
         f.write('AC3Db\n'
                 'MATERIAL "screen" rgb 1 1 1  amb 1 1 1  emis 0 0 0  spec 0 0 0  shi 10  trans 0\n'
@@ -528,7 +544,8 @@ def configure(camera, thermal):
              '      </render-views>\n    </rendering>\n')
     s = marked(s, 'render views', views, '\n <sim>\n')
     s = marked(s, 'screen script', '    <al3screen>\n        <file>%sNasal/render_screen.nas</file>\n    </al3screen>\n'
-               '    <al3flir>\n        <file>%sNasal/flir.nas</file>\n    </al3flir>\n' % (PREFIX, PREFIX), '\n<nasal>\n')
+               '    <al3flir>\n        <file>%sNasal/flir.nas</file>\n        <file>%sNasal/flir_symbology.nas</file>\n    </al3flir>\n'
+               % (PREFIX, PREFIX, PREFIX), '\n<nasal>\n')
     with open(SET, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
         f.write(s)
     with open(MAIN, encoding='latin-1', newline='') as f:

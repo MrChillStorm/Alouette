@@ -196,7 +196,8 @@
 
 
    <!--== FLIR turret (Nasal/flir.nas) ==-->
-   <!-- Alt+Left: FLIR turret slews left. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <!-- Alt+Left: FLIR turret slews left; Alt+Shift+Left: the FLIR screen's symbology on / off.
+        The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
    <key n="356">
     <mod-alt>
      <desc>FLIR turret slews left</desc>
@@ -211,6 +212,13 @@
        <script>al3flir.release();</script>
       </binding>
      </mod-up>
+     <mod-shift>
+      <desc>FLIR symbology on / off</desc>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.symbology();</script>
+      </binding>
+     </mod-shift>
     </mod-alt>
     <mod-up>
      <binding>
@@ -220,7 +228,8 @@
     </mod-up>
    </key>
 
-   <!-- Alt+Right: FLIR turret slews right. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <!-- Alt+Right: FLIR turret slews right; Alt+Shift+Right: the laser rangefinder fires (its return shows top right on the FLIR screen).
+        The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
    <key n="358">
     <mod-alt>
      <desc>FLIR turret slews right</desc>
@@ -235,6 +244,13 @@
        <script>al3flir.release();</script>
       </binding>
      </mod-up>
+     <mod-shift>
+      <desc>FLIR laser rangefinder fires</desc>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.fire_laser();</script>
+      </binding>
+     </mod-shift>
     </mod-alt>
     <mod-up>
      <binding>

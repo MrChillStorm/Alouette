@@ -64,6 +64,14 @@
             	<desc>FLIR white hot / black hot</desc>
 	</key>
 	<key>
+		<name>Alt+Shift+Right</name>
+            	<desc>FLIR laser rangefinder fires</desc>
+	</key>
+	<key>
+		<name>Alt+Shift+Left</name>
+            	<desc>FLIR symbology on / off</desc>
+	</key>
+	<key>
 		<name>Ctrl+f</name>
             	<desc>FLIR palette: grey / iron / rainbow</desc>
 	</key>
