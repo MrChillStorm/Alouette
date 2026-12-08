@@ -8,8 +8,8 @@ the National Land Survey of Finland's 2 m laser-scanned elevation model (95 %
 of its heights are within 0.3 m of the survey's), buildings, roads and power
 lines from OpenStreetMap, forests, photo scenery, and shadows from trees and
 clouds. Stock FlightGear looks different, and the screen right of the panel,
-which shows the rear-view mirror's picture and the tail and hoist cameras,
-needs that build too.*
+which shows the rear-view mirror's picture, the tail and hoist cameras and
+the nose turret's thermal (FLIR) picture, needs that build too.*
 
 *Elevation: contains data from the National Land Survey of Finland Elevation
 model 2 m, licensed CC BY 4.0. Map data © OpenStreetMap contributors.*
@@ -159,6 +159,12 @@ pointing at it), and pick **Sud Aviation SA 316B Alouette III (JSBSim)**.
 - **Keys.** `l` landing light; `Ctrl-a` autopilot master, `Ctrl-h` heading
   hold, `Ctrl-b` heading bug, `Ctrl-l` altitude hold; `Ctrl-t` hands the hover
   to Amelia; `Ctrl-w` deploys the winch, `w`/`W` winds it up and down.
+- **FLIR keys** (while the cockpit screen shows the FLIR picture: click the
+  screen through mirror, tail, hoist, FLIR, or `Ctrl-d` for FLIR and back to
+  the mirror): `Alt`+arrows slew the nose turret, `Alt`+`Shift`+Up/Down or
+  `Ctrl-e`/`Ctrl-o` zoom in and out (30, 10, 3.5 and 1.2 degree fields),
+  `Ctrl-k` white hot or black hot, `Ctrl-f` grey, iron or rainbow palette,
+  `Ctrl-q` turret ahead and level, then stowed.
 - **Trims** are FlightGear's: in a hover the Alouette needs the stick aft and
   a little left, and right pedal.
 

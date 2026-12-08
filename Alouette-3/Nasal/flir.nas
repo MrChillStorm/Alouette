@@ -11,7 +11,7 @@
 # the turret is switched on: it comes out of its stowed position, the keys slew it, and fgdata's thermal imaging keeps the scene's numbers up to date
 # (thermal/camera-in-use, Nasal/thermal.nas of fgdata). When the screen shows something else the turret goes back to its stowed position.
 #
-# Keys (Inputs/key_bindings.xml): Alt+arrows slew, Ctrl+E / Ctrl+O zoom in / out, Ctrl+K polarity, Ctrl+F palette, Ctrl+Q ahead / stowed,
+# Keys (Inputs/key_bindings.xml): Alt+arrows slew, Alt+Shift+Up / Down or Ctrl+E / Ctrl+O zoom in / out, Ctrl+K polarity, Ctrl+F palette, Ctrl+Q ahead / stowed,
 # Ctrl+D the FLIR picture on the screen / back to the mirror.
 
 var P = "/sim/flir/";
@@ -114,9 +114,21 @@ var release = func {
     slew_el = 0;
 }
 
+# one field narrower (dir 1) or wider (-1). A held key repeats (the arrow keys are repeatable), so it steps at most once in ZOOM_HOLD
+# seconds; the new field shows in a popup, as FlightGear's own x / X zoom does for the view.
+var ZOOM_HOLD = 0.25;
+var last_zoom = 0;
+
 var zoom = func(dir) {
+    if (!is_on())
+        return;
+    var now = systime();
+    if (now - last_zoom < ZOOM_HOLD)
+        return;
+    last_zoom = now;
     zoom_step = math.clamp(zoom_step + dir, 0, size(FIELDS) - 1);
     setprop(P ~ "fov-deg", FIELDS[zoom_step]);
+    gui.popupTip(sprintf("FLIR FOV: %.1f°", FIELDS[zoom_step]));
 }
 
 var polarity = func { setprop(P ~ "polarity", 1 - gp(P ~ "polarity", 0)); }

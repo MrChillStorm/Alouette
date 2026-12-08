@@ -47,6 +47,34 @@
 		<name>w</name>
             	<desc>Winch up</desc>
 	</key>
+	<key>
+		<name>Alt+arrows</name>
+            	<desc>FLIR turret slews (cockpit screen on FLIR)</desc>
+	</key>
+	<key>
+		<name>Alt+Shift+Up/Down</name>
+            	<desc>FLIR zoom in / out</desc>
+	</key>
+	<key>
+		<name>Ctrl+e / Ctrl+o</name>
+            	<desc>FLIR zoom in / out</desc>
+	</key>
+	<key>
+		<name>Ctrl+k</name>
+            	<desc>FLIR white hot / black hot</desc>
+	</key>
+	<key>
+		<name>Ctrl+f</name>
+            	<desc>FLIR palette: grey / iron / rainbow</desc>
+	</key>
+	<key>
+		<name>Ctrl+q</name>
+            	<desc>FLIR turret ahead and level / stowed</desc>
+	</key>
+	<key>
+		<name>Ctrl+d</name>
+            	<desc>Cockpit screen: FLIR picture / mirror</desc>
+	</key>
 
         <text>
             

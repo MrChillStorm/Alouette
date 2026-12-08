@@ -244,7 +244,8 @@
     </mod-up>
    </key>
 
-   <!-- Alt+Up: FLIR turret slews up. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <!-- Alt+Up: FLIR turret slews up; Alt+Shift+Up: FLIR zoom in (one field a press, or a field every quarter second held).
+        The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
    <key n="357">
     <mod-alt>
      <desc>FLIR turret slews up</desc>
@@ -259,6 +260,13 @@
        <script>al3flir.release();</script>
       </binding>
      </mod-up>
+     <mod-shift>
+      <desc>FLIR zoom in</desc>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.zoom(1);</script>
+      </binding>
+     </mod-shift>
     </mod-alt>
     <mod-up>
      <binding>
@@ -268,7 +276,8 @@
     </mod-up>
    </key>
 
-   <!-- Alt+Down: FLIR turret slews down. The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
+   <!-- Alt+Down: FLIR turret slews down; Alt+Shift+Down: FLIR zoom out (one field a press, or a field every quarter second held).
+        The arrow keys' own bindings (stick, Shift: look) stay; Ctrl+arrows are Mission Control's on a Mac. -->
    <key n="359">
     <mod-alt>
      <desc>FLIR turret slews down</desc>
@@ -283,6 +292,13 @@
        <script>al3flir.release();</script>
       </binding>
      </mod-up>
+     <mod-shift>
+      <desc>FLIR zoom out</desc>
+      <binding>
+       <command>nasal</command>
+       <script>al3flir.zoom(-1);</script>
+      </binding>
+     </mod-shift>
     </mod-alt>
     <mod-up>
      <binding>
@@ -292,6 +308,7 @@
     </mod-up>
    </key>
 
+   <!-- Ctrl+e / Ctrl+o: FLIR zoom in / out, as Alt+Shift+Up / Down -->
    <key n="5">
     <name>Ctrl+e</name>
     <desc>FLIR zoom in</desc>
